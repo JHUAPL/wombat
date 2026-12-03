@@ -36,8 +36,8 @@ should not be edited for funsies.
 
 # Dictionary for the colors of the wireframe objects by type
 # Defaults are an attempt to be color blind friendly on black/white backgrounds
-# GCS: standard neon green, Torus: diff green, Spheres/Ellipses: light blue, slab: orange, Tube:pink
-colorDict = {'GCS':'#9AE630', 'Torus': '#00FF7F', 'Sphere':'#00FFFF', 'Half Sphere':'#00FFFF', 'Ellipse':'#00FFFF', 'Half Ellipse':'#00FFFF', 'Slab':'#FF8904', 'Tube':'#D858DF', 'GCS*':'#9AE630'} # tagIt:ColorDict
+# GCS: standard neon green, Torus: diff green, Spheres/Ellipses: light blue, slab: orange, Tube:pink, Custom:Beer
+colorDict = {'GCS':'#9AE630', 'Torus': '#00FF7F', 'Sphere':'#00FFFF', 'Half Sphere':'#00FFFF', 'Ellipse':'#00FFFF', 'Half Ellipse':'#00FFFF', 'Slab':'#FF8904', 'Tube':'#D858DF', 'GCS*':'#9AE630', 'Custom':'#FBB917'} # tagIt:ColorDict
 
 # Extra colors to use if plotting more than one of the same type of WF
 # order is maroon, purple, yellow
@@ -48,7 +48,7 @@ bonusColors = ['#FF2056', '#9810FA', '#FFD230']
 # Attempting to keep theta to lon angle and phi to lat angle throughout WOMBAT
 # Everything is defined wrt to CK's Theoryland (which is Cartesian with 'nose' along x-axis
 # and largest non-radial width in the z/vertical direction for antisymmetric shapes)
-gridDict = {'GCS':[5,15,25], 'Torus':[20,15], 'Sphere':[20,20], 'Half Sphere':[20,20], 'Ellipse':[20,20], 'Half Ellipse':[20,20], 'Slab':[10,5,10], 'Tube':[20,15], 'GCS*':[5,15,25]}
+gridDict = {'GCS':[5,15,25], 'Torus':[20,15], 'Sphere':[20,20], 'Half Sphere':[20,20], 'Ellipse':[20,20], 'Half Ellipse':[20,20], 'Slab':[10,5,10], 'Tube':[20,15], 'GCS*':[5,15,25], 'Custom':None}
 
 
 
@@ -104,7 +104,7 @@ radeg = 180. / np.pi
 pi    = np.pi 
 
 # Dictionary for the number of parameters per WF type
-npDict = {'GCS': 6, 'Torus': 8, 'Sphere':4, 'Half Sphere':4, 'Ellipse':7, 'Half Ellipse':7, 'Slab':9, 'Tube':9, 'GCS*':9}
+npDict = {'GCS': 6, 'Torus': 8, 'Sphere':4, 'Half Sphere':4, 'Ellipse':7, 'Half Ellipse':7, 'Slab':9, 'Tube':9, 'GCS*':9, 'Custom':9}
 
 
 #|-------------------------------|
@@ -185,7 +185,8 @@ class wireframe():
         Ellipse/Half ellipsoid - height, lon, lat,  tilt, AW, epp (6)
         Slab - height, lon, lat, roll (~tilt), yaw (~lon), pitch (~lat),  Lx, Ly, Lz,  (9)
         Tube - height, lon, lat, roll (~tilt), yaw (~lon), pitch (~lat),  Lx, Ly, Lz,  (9)
-        GCS* parameters - height, lon, lat, tilt, AW, kappa, heightO (origin), lonO, latO (9)
+        GCS* - height, lon, lat, tilt, AW, kappa, heightO (origin), lonO, latO (9)
+        Custom - height, lon, lat, roll (~tilt), yaw (~lon), pitch (~lat),  Lx, Ly, Lz,  (9)
         *** note that the params will be stored in this exact order
     
     We also include a None type option to make a structure as a placeholder without
@@ -277,7 +278,7 @@ class wireframe():
             self.labels = np.array(['Height (Rs)', 'Lon (deg)', 'Lat (deg)', 'AW (deg)'])
         elif WFtype in ['Ellipse', 'Half Ellipse']:
             self.labels = np.array(['Height (Rs)', 'Lon (deg)', 'Lat (deg)', 'Tilt (deg)', 'AW (deg)', 'ecc1', 'ecc2'])
-        elif WFtype in ['Slab', 'Tube']:
+        elif WFtype in ['Slab', 'Tube', 'Custom']:
             self.labels = np.array(['Height (Rs)', 'Lon (deg)', 'Lat (deg)', 'Roll (deg)', 'Yaw (deg)', 'Pitch (deg)', 'Lx (Rs)', 'Ly (Rs)', 'Lz (Rs)'])
         elif WFtype == 'GCS*':
             self.labels = np.array(['Height (Rs)', 'Lon (deg)', 'Lat (deg)', 'Tilt (deg)', 'AW (deg)', 'kappa', 'HeightO (Rs)', 'LonO (deg)', 'LatO (deg)'])
@@ -659,6 +660,59 @@ class wireframe():
             # Move in lat/lon
             self.points = np.transpose(rotz(roty(xyz, -lat), lon))  
 
+        # |-----------------------------|
+        # |---------- Custom -----------|
+        # |-----------------------------|
+        elif WFtype == 'Custom':
+            cPts = np.genfromtxt('customPoints.txt', dtype = float)
+            
+            h, lon, lat  = ps[0], ps[1], ps[2]
+            roll, yaw, pitch = ps[3], ps[4], ps[5]
+            Lx, Ly, Lz = ps[6], ps[7], ps[8]
+            
+            
+            xs = cPts[:,0]
+            ys = cPts[:,1]
+            zs = cPts[:,2]
+            
+            # Normalize so max radius is 1
+            rs = np.sqrt(xs**2 + ys**2 + zs**2)
+            maxr = np.max(rs)
+            xs = xs / maxr 
+            ys = ys / maxr 
+            zs = zs / maxr 
+            
+            # Set widths
+            widx = (np.max(xs) - np.min(xs)) / 2
+            midx = (np.max(xs) + np.min(xs)) / 2
+            xs = midx + xs/widx * Lx
+            maxx = np.max(xs)
+            xs = xs - maxx + h # move it so max x is at h
+            # ys
+            widy = (np.max(ys) - np.min(ys)) / 2
+            midy = (np.max(ys) + np.min(ys)) / 2
+            ys = midy + ys/widy * Ly
+            # zs
+            widz = (np.max(zs) - np.min(zs)) / 2
+            midz = (np.max(zs) + np.min(zs)) / 2
+            zs = midz + zs/widz * Lz
+            
+            xyz = np.array([xs, ys, zs])
+            
+            # Rot by roll about x
+            xyz = rotx(xyz,roll)
+            # Rot by yaw about z
+            xyz = rotz(xyz,yaw)
+            # Rot by pitch about y
+            xyz = roty(xyz,pitch)
+            
+            # add in the distance
+            xyz[0] += h
+            xyz = np.array(xyz)
+            
+            # Move in lat/lon
+            self.points = np.transpose(rotz(roty(xyz, -lat), lon))  
+        
 #|------------------------|
 #|---- Points to Mask ----|
 #|------------------------|

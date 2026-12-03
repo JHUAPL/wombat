@@ -189,8 +189,8 @@ class ParamWindow(QMainWindow):
         
         # Create holder for the WF types
         self.WFtypes = np.zeros(nTabs)
-        self.WFnum2type = ['None', 'GCS', 'Torus', 'Sphere', 'Half Sphere', 'Ellipse', 'Half Ellipse', 'Slab', 'Tube', 'GCS*']
-        self.WFshort = {'GCS':'GCS', 'Torus':'Tor', 'Sphere':'Sph', 'Half Sphere':'HSph', 'Ellipse':'Ell', 'Half Ellipse':'HEll', 'Slab':'Slab', 'Tube':'Tube', 'GCS*':'GCS*'}
+        self.WFnum2type = ['None', 'GCS', 'Torus', 'Sphere', 'Half Sphere', 'Ellipse', 'Half Ellipse', 'Slab', 'Tube', 'GCS*', 'Custom']
+        self.WFshort = {'GCS':'GCS', 'Torus':'Tor', 'Sphere':'Sph', 'Half Sphere':'HSph', 'Ellipse':'Ell', 'Half Ellipse':'HEll', 'Slab':'Slab', 'Tube':'Tube', 'GCS*':'GCS*', 'Custom':'Custom'}
         
         # Create holder for the WF params
         self.WFparams = np.array([np.zeros(10) for i in range(nTabs)])
@@ -382,6 +382,7 @@ class ParamWindow(QMainWindow):
         cbox.addItem('Slab')
         cbox.addItem('Tube')
         cbox.addItem('GCS*')
+        cbox.addItem('Custom')
         
          # |----- Connect Event ----|
         cbox.currentIndexChanged.connect(lambda x: self.cb_index_changed(x,i))
@@ -2392,7 +2393,7 @@ class FigWindow(QWidget):
                 skipit = 1
                 ssize = self.ssize
                 if len(allxs) > 0:
-                    if np.sqrt(np.std(allxs)**2 + np.std(allys)**2) < 40:
+                    if np.sqrt(np.std(allxs)**2 + np.std(allys)**2) < 20:
                         skipit = 2
                         ssize = ssize/2
                     elif np.sqrt(np.std(allxs)**2 + np.std(allys)**2) > 150:
@@ -3239,7 +3240,6 @@ def buildMegaVars(rD, tlabs, tmaps, satNames):
     for aName in allNames:
         nParams = wf.npDict[aName[:-1]]
         paramLog[aName] = [np.copy(noneArr) for i in range(nParams)]
-        
         if aName in wfs:
             myTimes = np.array([str(key) for key in rD['Params'][aName]])
             wfDts = [datetime.datetime.strptime(key, "%Y-%m-%dT%H:%M") for key in myTimes]
@@ -3251,7 +3251,7 @@ def buildMegaVars(rD, tlabs, tmaps, satNames):
                 myMatch = np.where(myDiffs == np.min(myDiffs))[0][0]
                 #reloadParams[aName].append(rD['Params'][aName][myTimes[myMatch]])
                 for ii in range(nParams):
-                    paramLog[aName][ii][i] = rD['Params'][aName][myTimes[myMatch]][ii]        
+                    paramLog[aName][ii][i] = rD['Params'][aName][myTimes[myMatch]][ii]      
 
     #for i in range(len(paramLog['GCS1'][0])):
     #    print (sliDts[i], paramLog['GCS1'][0][i], paramLog['GCS2'][0][i])
@@ -3326,7 +3326,6 @@ def buildMegaVars(rD, tlabs, tmaps, satNames):
         mainwindow.update_tidx(myMatch+2, myId=0)
         # Set each parameter panel (time and params) 
         tempWFnames = np.copy(wfs)
-        
         for i in range(nwfs):
             # need to find which tag has i in it
             foundIt = -9999
@@ -3631,7 +3630,7 @@ def releaseTheWombat(obsFiles, nWFs=1, overviewPlot=False, reloadDict=None, logF
     # generally correct (hopefully) but not the most precise
     occultDict = {'STEREO_SECCHI_COR2':[3,14], 'STEREO_SECCHI_COR1':[1.5,4], 'SOHO_LASCO_C1':[1.1,3], 'SOHO_LASCO_C2':[2,6], 'SOHO_LASCO_C3':[3.7,32], 'STEREO_SECCHI_HI1':[15,80], 'STEREO_SECCHI_HI2':[80,215], 'STEREO_SECCHI_EUVI':[0,1.7],'SDO_AIA':[0,1.35]} 
     # Wireframe name to combo box index 
-    WFname2id = {'GCS':1, 'Torus':2, 'Sphere':3, 'Half Sphere':4, 'Ellipse':5, 'Half Ellipse':6, 'Slab':7, 'Tube':8, 'GCS*':9}
+    WFname2id = {'GCS':1, 'Torus':2, 'Sphere':3, 'Half Sphere':4, 'Ellipse':5, 'Half Ellipse':6, 'Slab':7, 'Tube':8, 'GCS*':9, 'Custom':10}
     
     
     #|-----------------------------| 

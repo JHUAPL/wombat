@@ -804,7 +804,7 @@ def cor_prep(im, hdr, prepDir, outSize=None, calibrate_off=False, warp_off=False
         aFile = hdr['att_file']
         gterr = aFile[-3:-2]
         if (gterr != '2') & (gterr != '+'):
-            hdr = cor2_point(hdr)
+            hdr = cor2_point(hdr, prepDir=prepDir)
             #print ('Havent implemented cor2_point yet')
             #print (Quit)
         im, hdr = cor2_warp(im,hdr)        
@@ -824,7 +824,7 @@ def cor_prep(im, hdr, prepDir, outSize=None, calibrate_off=False, warp_off=False
     
     return im, hdr
 
-def cor2_point(hdr):
+def cor2_point(hdr, prepDir=None):
     att_file = None
     if not hdr['RECTIFY']:
         sys.exit('cor2_point only works with rectified images. Exiting...')
@@ -832,10 +832,13 @@ def cor2_point(hdr):
     # Conjunction dates
     pcdate0 = '2015-05-19T00:00:00'
     pcdate1 = '2023-08-12T00:00:00'
+    
+    theGENY = None
+    if type(prepDir) != type(None):
+        theGENY = prepDir+'secchi_gtdbase.geny'
         
     #|---- STEREO A ----|    
     if hdr['obsrvtry'] == 'STEREO_A':
-        print ('Hitting uncheck portion')
         mysc ='sta'
         crpix = [1022.0, 1020.8]
         # Correct of over/under scan r1row/col 
@@ -846,7 +849,7 @@ def cor2_point(hdr):
         # Platescale (arcseconds)
         cdelt = 14.7
         # Instrument roll offset degress
-        drot = 0.245
+        drot = 0.45
         date_obs = hdr['date-obs']
             
         # Not going spicy, header results are fine
@@ -858,19 +861,18 @@ def cor2_point(hdr):
         dsun = hdr['dsun_obs'] * 1e-3 / 1.4959787e+08
         
         # Fold in the Guide Telescope data
-        date0 = '2007-05-01T01:08:11.422'
-        dsun0 = 1.0442248
+        date0 = '2007-07-01T01:07:30.006'
+        dsun0 = 0.95688249
         idl_base_date = datetime.datetime(1979, 1, 1, 0, 0, 0) 
-        t0 = datetime.datetime.strptime('2007-05-01T01:08:11.422', "%Y-%m-%dT%H:%M:%S.%f" )
+        t0 = datetime.datetime.strptime(date0, "%Y-%m-%dT%H:%M:%S.%f" )
         anytim0 = (t0-idl_base_date).total_seconds() # end exp + 2 sec
         t = datetime.datetime.strptime(hdr['date-obs'], "%Y-%m-%dT%H:%M:%S.%f" )
         anytim = (t-idl_base_date).total_seconds()
-        
-        d0 = scc_gt2sunvec(anytim0, dsun0, [0.,0.], 'a', None)
-        d  = scc_gt2sunvec(anytim, dsun, [0.,0.], 'a', None)
-        sgn = 1
-        if (hdr['date-obs'] >= pcdate0) & (hdr['date-obs'] <= pcdate1):
-            sgn = -1
+        d0 = scc_gt2sunvec(anytim0, dsun0, [0.,0.], 'a', theGENY)
+        d  = scc_gt2sunvec(anytim, dsun, [0.,0.], 'a', theGENY)
+        sgn = -1
+        if (hdr['date-obs'] >= pcdate0) and (hdr['date-obs'] <= pcdate1):
+            sgn = 1
         spoint[0] = sgn * (d[1]-d0[1]) / 3600.
         spoint[1] = sgn * (d[0]-d0[0]) / 3600.
             
@@ -915,14 +917,14 @@ def cor2_point(hdr):
         t = datetime.datetime.strptime(hdr['date-obs'], "%Y-%m-%dT%H:%M:%S.%f" )
         anytim = (t-idl_base_date).total_seconds()
         
-        d0 = scc_gt2sunvec(anytim0, dsun0, [0.,0.], 'b', None)
-        d  = scc_gt2sunvec(anytim, dsun, [0.,0.], 'b', None)
+        d0 = scc_gt2sunvec(anytim0, dsun0, [0.,0.], 'b', theGENY)
+        d  = scc_gt2sunvec(anytim, dsun, [0.,0.], 'b', theGENY)
         sgn = 1
         if (hdr['date-obs'] >= pcdate0) & (hdr['date-obs'] <= pcdate1):
             sgn = -1
         spoint[0] = sgn * (d[1]-d0[1]) / 3600.
         spoint[1] = sgn * (d[0]-d0[0]) / 3600.
-            
+        
         point = spoint[:2]
         point = convert_sunspyce_lonlat(date_obs, point, 'HPC', 'GEI', spacecraft=mysc, doDegrees=True)
         cpoint = point
@@ -975,7 +977,6 @@ def cor2_point(hdr):
     yaw = -crval[0] * ddr
     pitch = crval[1] * ddr
     vec = [np.cos(yaw)*np.cos(pitch), np.sin(yaw)*np.cos(pitch), np.sin(pitch)]
-
     # Transform and recalc the pointing
     newvec = np.matmul(mat, vec)
     crval[0] = -np.atan2(newvec[1], newvec[0]) / ddr
@@ -1017,7 +1018,7 @@ def cor2_point(hdr):
     hdr['pc1_1'] =  cgamma
     hdr['pc1_2'] = -sgamma
     hdr['pc2_1'] =  sgamma
-    hdr['pc2_2'] =  cgamma   
+    hdr['pc2_2'] =  cgamma  
     
     # Calculate xcen, ycen
     di = (hdr['naxis1'] + 1.)/2. - crpix[0]
