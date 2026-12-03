@@ -706,8 +706,6 @@ class wireframe():
             # Rot by pitch about y
             xyz = roty(xyz,pitch)
             
-            # add in the distance
-            xyz[0] += h
             xyz = np.array(xyz)
             
             # Move in lat/lon
